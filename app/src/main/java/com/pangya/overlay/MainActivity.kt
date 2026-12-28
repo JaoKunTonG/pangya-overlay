@@ -1,6 +1,7 @@
 package com.pangya.overlay
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,28 +10,23 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-// ...
-if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-
 
 class MainActivity : ComponentActivity() {
+
+    private var projectionRequested = false
 
     private val projectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (result.resultCode == RESULT_OK && result.data != null) {
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
             val i = Intent(this, ScreenCaptureService::class.java).apply {
                 putExtra("resultCode", result.resultCode)
                 putExtra("data", result.data)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                ContextCompat.startForegroundService(this, i)
-            else startService(i)
-
+            ContextCompat.startForegroundService(this, i)
             startService(Intent(this, OverlayService::class.java))
             finish()
         }
@@ -38,30 +34,38 @@ class MainActivity : ComponentActivity() {
 
     private val notifLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { askOverlay() }
+    ) { ensureOverlayThenProject() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED) {
+            != PackageManager.PERMISSION_GRANTED
+        ) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            askOverlay()
+            ensureOverlayThenProject()
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (Settings.canDrawOverlays(this)) startProjection()
+        ensureOverlayThenProject()
     }
 
-    private fun askOverlay() {
+    private fun ensureOverlayThenProject() {
         if (!Settings.canDrawOverlays(this)) {
-            startActivity(Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            ))
+            if (!projectionRequested) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            }
+        } else if (!projectionRequested) {
+            projectionRequested = true
+            startProjection()
         }
     }
 
