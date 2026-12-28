@@ -41,7 +41,7 @@ class ScreenCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val code = intent?.getIntExtra("resultCode", -1) ?: -1
-        val data: Intent? = intent?.getParcelableExtra("data")
+        val data: Intent? = intent?.getParcelableExtra<Intent>("data")
         startFg()
         if (code != -1 && data != null) startCapture(code, data)
         return START_STICKY
