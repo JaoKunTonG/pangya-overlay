@@ -9,9 +9,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.app.Activity
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+// ...
+if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+
 
 class MainActivity : ComponentActivity() {
 
