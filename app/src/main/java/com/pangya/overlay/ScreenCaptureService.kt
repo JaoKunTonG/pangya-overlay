@@ -1,6 +1,9 @@
 package com.pangya.overlay
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -17,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import androidx.core.content.IntentCompat
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -41,7 +45,9 @@ class ScreenCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val code = intent?.getIntExtra("resultCode", -1) ?: -1
-        val data: Intent? = intent?.getParcelableExtra<Intent>("data")
+        val data: Intent? = intent?.let {
+            IntentCompat.getParcelableExtra(it, "data", Intent::class.java)
+        }
         startFg()
         if (code != -1 && data != null) startCapture(code, data)
         return START_STICKY
@@ -116,13 +122,18 @@ class ScreenCaptureService : Service() {
             bmp.copyPixelsFromBuffer(buffer)
             val clean = Bitmap.createBitmap(bmp, 0, 0, w, h)
             val scaled = Bitmap.createScaledBitmap(clean, w / 2, h / 2, false)
+            bmp.recycle()
+            clean.recycle()
 
             busy = true
             recognizer.process(InputImage.fromBitmap(scaled, 0))
                 .addOnSuccessListener { result -> parse(result) }
-                .addOnFailureListener { busy = false }
-                .addOnCompleteListener { busy = false }
+                .addOnCompleteListener {
+                    busy = false
+                    scaled.recycle()
+                }
         } catch (_: Exception) {
+            busy = false
         } finally {
             img.close()
         }
